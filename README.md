@@ -46,12 +46,3 @@ AppTrocaMensagem/
    npm run web
    ```
    *(Para testar a troca de mensagens e o histórico P2P localmente, abra duas abas no navegador na mesma rede).*
-
-## Deploy no GitHub Pages
-
-1. Certifique-se de que o campo `experiments.baseUrl` no `app.json` corresponde ao nome exato do seu repositório (ex.: `"/AppTrocaMensagem"`).
-2. Execute o comando de publicação:
-   ```bash
-   npm run deploy
-   ```
-3. No GitHub, acesse **Settings → Pages** do repositório, selecione a branch **`gh-pages`** e a pasta **`/ (root)`** para ativar o link HTTPS.
