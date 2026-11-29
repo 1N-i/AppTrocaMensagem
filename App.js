@@ -1,6 +1,11 @@
-import React, { useState, useRef } from 'react';
+import { styles } from 'styles.js';
+import React,
+  { useState,
+  useRef,
+  useEffect
+} from 'react';
+
 import {
-  StyleSheet,
   Text,
   View,
   TextInput,
@@ -10,25 +15,89 @@ import {
   Platform
 } from 'react-native';
 
+import { joinRoom } from 'trystero';
 
-// Lista inicial de mensagens para simular o chat
-const MENSAGENS_INICIAIS = [
-  { id: '1', texto: 'Olá! Tudo bem?', remetente: 'outro' },
-  { id: '2', texto: 'Oi! Tudo ótimo por aqui, e com você?', remetente: 'eu' },
-  { id: '3', texto: 'Tudo bem também. O que está fazendo?', remetente: 'outro' },
-];
 
+useEffect(() => {
+  let salaAtual = null
+  let ativo = true
+
+  async function conectarSalaLocal() {
+    try {
+      // 1. Busca o IP público da rede
+      const resposta = await fetch('https://api.ipify.org?format=json')
+      const { ip } = await resposta.json()
+
+      // Evita conectar caso o componente já tenha sido desmontado durante o fetch
+      if (!ativo) return
+
+      // 2. Monta o roomId substituindo os pontos por hífens
+      const roomId = ip.replaceAll('.', '-')
+
+      // 3. Entra na sala do Trystero
+      salaAtual = joinRoom({ appId: 'minichat-wifi-local' }, roomId)
+
+      // 4. Cria a ação de troca de mensagens (API clássica do Trystero v0.19+)
+      const [enviarParaRede, aoReceberDaRede] = salaAtual.makeAction('mensagem')
+
+      // 5. Guarda a função de envio na ref
+      enviarRedeRef.current = enviarParaRede
+
+      // 6. Registra o listener para mensagens recebidas
+      aoReceberDaRede((texto, peerId) => {
+        setMensagens((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            texto,
+            remetente: 'outro',
+            peerId,
+          },
+        ])
+      })
+    } catch (erro) {
+      console.error('Erro ao conectar na sala Wi-Fi:', erro)
+    }
+  }
+
+  conectarSalaLocal()
+
+  // Limpeza ao desmontar o componente
+  return () => {
+    ativo = false
+    enviarRedeRef.current = null
+    if (salaAtual) {
+      salaAtual.leave()
+    }
+  }
+}, [])
+
+
+const [enviarParaRede, aoReceberDaRede] = room.makeAction('mensagem');
+
+aoReceberDaRede((dados, peerID) => {
+  const enviarMensagem = () => {
+    if (textoInput.trim() === '') return;
+
+    const novaMensagem = {
+      id: dados.id,
+      texto: dados.texto,
+      remetente: 'eu', // Mensagem enviada pelo usuário local
+    };
+
+    setMensagens((mensagensAnteriores) => [...mensagensAnteriores, novaMensagem]);
+    setTextoInput('');
+  };
+});
 
 export default function App() {
-  const [mensagens, setMensagens] = useState(MENSAGENS_INICIAIS);
+  const [mensagens, setMensagens] = useState([]);
   const [textoInput, setTextoInput] = useState('');
   const flatListRef = useRef();
-
 
   // Função para enviar uma mensagem
   const enviarMensagem = () => {
     if (textoInput.trim() === '') return;
-
 
     const novaMensagem = {
       id: Date.now().toString(),
@@ -36,39 +105,9 @@ export default function App() {
       remetente: 'eu', // Mensagem enviada pelo usuário local
     };
 
-
     setMensagens((mensagensAnteriores) => [...mensagensAnteriores, novaMensagem]);
     setTextoInput('');
-
-
-    // Simula uma resposta automática após 1.5 segundos
-    setTimeout(() => {
-      simularResposta();
-    }, 1500);
   };
-
-
-  // Função que simula o outro digitando e respondendo
-  const simularResposta = () => {
-    const respostas = [
-      'Que legal! Estou aprendendo React Native agora.',
-      'Nossa, que massa!',
-      'Interessante, me conte mais sobre isso!',
-      'Entendi! Até mais tarde então.'
-    ];
-    const respostaAleatoria = respostas[Math.floor(Math.random() * respostas.length)];
-
-
-    const novaResposta = {
-      id: Date.now().toString(),
-      texto: respostaAleatoria,
-      remetente: 'outro',
-    };
-
-
-    setMensagens((mensagensAnteriores) => [...mensagensAnteriores, novaResposta]);
-  };
-
 
   // Renderização de cada bolha de mensagem individual
   const renderItem = ({ item }) => {
@@ -89,7 +128,6 @@ export default function App() {
       </View>
     );
   };
-
 
   return (
     <KeyboardAvoidingView
@@ -132,107 +170,3 @@ export default function App() {
     </KeyboardAvoidingView>
   );
 }
-
-
-// Estilizações da interface (Layout e Cores)
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  header: {
-    paddingTop: 50,
-    paddingBottom: 15,
-    backgroundColor: '#075E54', // Verde estilo WhatsApp antigo
-    alignItems: 'center',
-    justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 2,
-  },
-  tituloHeader: {
-    color: '#fff',
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  subtituloHeader: {
-    color: '#dcf8c6',
-    fontSize: 12,
-  },
-  listaMensagens: {
-    paddingHorizontal: 10,
-    paddingVertical: 15,
-  },
-  containerMensagem: {
-    marginVertical: 4,
-    flexDirection: 'row',
-    width: '100%',
-  },
-  containerMinhaMensagem: {
-    justifyContent: 'flex-end',
-  },
-  containerOutraMensagem: {
-    justifyContent: 'flex-start',
-  },
-  balao: {
-    maxWidth: '75%',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 14,
-  },
-  balaoMeu: {
-    backgroundColor: '#DCF8C6', // Verde claro para mensagens enviadas
-    borderTopRightRadius: 0,
-  },
-  balaoOutro: {
-    backgroundColor: '#FFF', // Branco para mensagens recebidas
-    borderTopLeftRadius: 0,
-    elevation: 1,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 1,
-  },
-  textoMensagem: {
-    fontSize: 16,
-  },
-  textoMeu: {
-    color: '#000',
-  },
-  textoOutro: {
-    color: '#000',
-  },
-  containerInput: {
-    flexDirection: 'row',
-    padding: 10,
-    backgroundColor: '#fff',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderTopColor: '#e0e0e0',
-  },
-  input: {
-    flex: 1,
-    height: 40,
-    backgroundColor: '#f0f0f0',
-    borderRadius: 20,
-    paddingHorizontal: 15,
-    fontSize: 16,
-    color: '#000',
-  },
-  botaoEnviar: {
-    marginLeft: 10,
-    backgroundColor: '#075E54',
-    paddingHorizontal: 15,
-    paddingVertical: 10,
-    borderRadius: 20,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  textoBotaoEnviar: {
-    color: '#fff',
-    fontWeight: 'bold',
-    fontSize: 14,
-  },
-});
